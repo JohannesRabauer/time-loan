@@ -1,0 +1,13 @@
+{
+  "name": "time-loan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A dodging game in which slow motion is borrowed and the debt is your weapon.",
+  "scripts": {
+    "test": "node --test",
+    "start": "node tools/serve.js",
+    "tune": "node tools/tune.js"
+  },
+  "engines": { "node": ">=20" }
+}
