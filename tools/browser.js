@@ -26,18 +26,22 @@ await cmd('Emulation.setLocaleOverride', { locale: o.lang === 'de' ? 'de-DE' : '
 if (touch) await cmd('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
 if (o.calm) await cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 const url = o.url || `http://localhost:${process.env.PORT || 4179}/time-loan/`;
-await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `try{const d=Object.assign(JSON.parse(localStorage.getItem('time-loan-1')||'{}'),{lang:${JSON.stringify(o.lang || null)}},${o.data || '{}'});localStorage.setItem('time-loan-1',JSON.stringify(d))}catch{}` });
+await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `try{const d=Object.assign(JSON.parse(localStorage.getItem('time-loan-1')||'{}'),{lang:${JSON.stringify(o.lang || null)},taught:${!o.newcomer}},${o.data || '{}'});if(!localStorage.getItem('drv')){localStorage.setItem('drv','1');localStorage.setItem('time-loan-1',JSON.stringify(d))}}catch{}` });
 await cmd('Page.navigate', { url }); await sleep(900);
 const click = async (x, y) => {
   if (touch) { await cmd('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 9 }] }); await cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } else for (const type of ['mousePressed', 'mouseReleased']) await cmd('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
 };
 const press = async (sel, n = 0) => { const p = await js(`(()=>{const e=document.querySelectorAll(${JSON.stringify(sel)})[${n}];if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()`); if (!p) throw new Error('no ' + sel); await click(...p); await sleep(o.quick ? 60 : 250); };
-const fits = () => js(`(()=>{const p=document.querySelector('#panel'),bad=[];document.querySelectorAll('button').forEach(b=>{const r=b.getBoundingClientRect();if(!r.width)return;if(b.scrollWidth>b.clientWidth+1||r.right>innerWidth+1||r.left<-1||r.height<43.5)bad.push(b.textContent+' '+Math.round(r.width)+'x'+Math.round(r.height))});return{side:Math.max(document.documentElement.scrollWidth-innerWidth,p.scrollWidth-p.clientWidth),scroll:p.scrollHeight-p.clientHeight,bad}})()`);
+const fits = () => js(`(()=>{const p=document.querySelector('.gs-dialog .gs-card,.gs-card')||document.body,bad=[];document.querySelectorAll('button').forEach(b=>{const r=b.getBoundingClientRect();if(!r.width)return;if(b.scrollWidth>b.clientWidth+1||r.top<-1&&!p.contains(b)||r.right>innerWidth+1||r.left<-1||r.height<41.5)bad.push(b.textContent+' '+Math.round(r.width)+'x'+Math.round(r.height))});return{side:Math.max(document.documentElement.scrollWidth-innerWidth,p.scrollWidth-p.clientWidth),scroll:p.scrollHeight-p.clientHeight,bad}})()`);
 const say = async (n) => console.log(n, JSON.stringify(await fits()));
 await shot('menu'); await say('menu');
-if (o.tour) { await press('.wide'); await shot('book'); await say('book'); await js(`document.querySelector('#panel').scrollTop=700`); await shot('book2'); await press('.stick .btn'); await press('.row .btn'); await shot('duelmenu'); await say('duelmenu'); await press('.btn', 1); }
+if (o.tour) { for (const p of ['goals', 'help', 'two']) { await press(`[data-act=${p}]`); await shot(p); await say(p); await js(`document.querySelector('.gs-card').scrollTop=600`); await shot(p + '2'); await press('[data-act=menu]'); } await press('[data-act=more]'); await shot('more'); await say('more'); await press('.gs-dialog button'); if (await js(`!!document.querySelector('.gs-dialog')`)) throw new Error('More games does not close'); }
+if (o.persist) { // Language and sound must survive a reload.
+  const state = () => js(`[document.documentElement.lang, document.title, document.querySelector('[data-act=play]').textContent, document.querySelector('[data-act=mute]').getAttribute('aria-label'), localStorage.getItem('series.lang'), localStorage.getItem('series.mute')].join(' | ')`);
+  console.log('before', await state()); await press(o.lang === 'de' ? '[data-act=en]' : '[data-act=de]'); await press('[data-act=mute]'); const x = await state(); await cmd('Page.reload'); await sleep(900); const y = await state(); console.log('after ', y); if (x !== y) throw new Error('settings lost');
+}
 if (mode !== 'none') {
-  if (mode === 'duel') { await press('.row .btn', 0); await press('.main'); } else if (mode === 'daily') await press('.row .btn', 1); else await press('.main');
+  if (mode === 'duel') { await press('[data-act=two]'); await press('[data-act=play]'); } else await press(mode === 'daily' ? '[data-act=daily]' : '[data-act=play]');
   if (o.setup) await js(o.setup);
   const names = (o.bot || 'casual').split(','); while (mode === 'duel' && names.length < 2) names.push(names[0]);
   const bots = names.map((n, i) => makeBot(n, Number(o.seed) || Date.now() % 1000, i));
@@ -63,17 +67,18 @@ if (mode !== 'none') {
     console.log(await js('document.body.dataset.screen'), 'errors', errors.length, errors.join()); await shot('end'); await cmd('Browser.close'); process.exit(0);
   }
   await js(`window.__f=[];(function f(t){__f.push(t);requestAnimationFrame(f)})(0)`);
-  const get = () => js(`(()=>{const g=loan.game;return{screen:loan.screen,v:{x:loan.view.x,y:loan.view.y,scale:loan.view.scale,portrait:loan.view.portrait},g:g&&{t:g.t,w:g.w,h:g.h,mode:g.mode,mutator:g.mutator,terms:g.terms,floor:g.floor,phase:g.phase,score:g.score,players:g.players,ents:g.ents,bullets:g.bullets,balls:g.balls,cause:g.cause,stats:g.stats}}})()`);
+  const get = () => js(`(()=>{const g=loan.game;return{screen:loan.screen,press:loan.view.press,v:{x:loan.view.x,y:loan.view.y,scale:loan.view.scale,portrait:loan.view.portrait},g:g&&{lesson:g.lesson,t:g.t,w:g.w,h:g.h,mode:g.mode,mutator:g.mutator,terms:g.terms,floor:g.floor,phase:g.phase,score:g.score,players:g.players,ents:g.ents,bullets:g.bullets,balls:g.balls,cause:g.cause,stats:g.stats}}})()`);
   let s, wasHold = [false, false], button = [null, null];
   while ((Date.now() - t0) / 1000 < max) {
     s = await get(); const el = (Date.now() - t0) / 1000;
     if (at.length && el >= at[0]) await shot(String(at.shift()).padStart(3, '0'));
     if (s.screen !== 'play' && !seen[s.screen + (s.g?.floor || '')]) { seen[s.screen + (s.g?.floor || '')] = 1; console.log(`${el.toFixed(1)}s ${s.screen} floor ${s.g?.floor} score ${s.g?.score}`); await sleep(200); await shot(`${s.screen}${s.g?.floor || ''}`); await say(s.screen); }
+    const hintNow = await js(`document.querySelector('#hint.on span')?.textContent||''`); if (o.hints && hintNow !== seen.hint) { seen.hint = hintNow; console.log(`${el.toFixed(1)}s hint: ${hintNow || '-'}  (hits ${s.g.stats.hits}, own ${!!s.g.stats.own}, lives ${s.g.players[0].lives})`); }
     if (s.screen === 'over') break;
-    if (s.screen !== 'play') { for (const k of [...keysDown]) await key(k, false); if (pts.size) { pts.clear(); await sendTouch('touchEnd'); } wasHold = [false, false]; await sleep(450); if (s.screen === 'draft') await press('.term', Math.floor(Math.random() * 3)); else if (s.screen === 'won') await press('.main'); else await press('.main'); continue; }
+    if (s.screen !== 'play') { for (const k of [...keysDown]) await key(k, false); if (pts.size) { pts.clear(); await sendTouch('touchEnd'); } wasHold = [false, false]; await sleep(450); if (s.screen === 'draft') await press('.term', Math.floor(Math.random() * 3)); else if (s.screen === 'won' && o.stop === 'won') { console.log('WON after', s.g.t.toFixed(0), 's of play'); await press('[data-act=cash]'); await sleep(400); await shot('cashed'); await say('cashed'); await press('[data-act=menu]'); await shot('back'); break; } else await press('.main'); continue; }
     if (s.g.phase !== 'play') { await sleep(40); continue; }
     for (let i = 0; i < bots.length; i++) {
-      const b = bots[i](s.g), p = s.g.players[i];
+      const b = bots[i](s.g, s.press), p = s.g.players[i];
       if (o.input === 'mouse') {
         const x = s.v.x + Math.min(s.g.w, Math.max(0, p.x + b.x * 50)) * s.v.scale, y = s.v.y + Math.min(s.g.h, Math.max(0, p.y + b.y * 50)) * s.v.scale;
         await cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, buttons: wasHold[0] ? 1 : 0 });

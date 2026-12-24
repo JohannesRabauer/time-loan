@@ -1,6 +1,6 @@
 // Best scores and settings. The game runs just as well when storage is blocked.
 const KEY = 'time-loan-1';
-const fresh = () => ({ lang: null, mute: false, account: 'giro', best: {}, daily: {}, goals: [], met: [], runs: 0, taught: false });
+const fresh = () => ({ lang: null, mute: false, account: 'giro', best: {}, daily: {}, goals: [], met: [], runs: 0, taught: false, place: 'haupt', wins: {} });
 export function load(storage) {
   try {
     const d = JSON.parse(storage().getItem(KEY));

@@ -45,3 +45,13 @@ export const FLOORS = [
   [['clerk', 'clerk', 'glass', 'safe', 'notary'], ['director']],
 ];
 export const MUTATORS = ['rush', 'short', 'double', 'swarm'];
+
+// Branches of the bank. Each has a rule of its own that changes how you dodge or when you borrow.
+// fav: staff that turns up more often. boss: who waits on floor 3 instead of the grandfather clock.
+export const PLACES = {
+  haupt: { fav: [] },
+  dreh: { fav: ['glass', 'clerk'] },      // coins fly in curves
+  tresor: { fav: ['safe', 'safe'], boss: 'manager' }, // coins bounce off the walls once
+  boerse: { fav: ['moths', 'glass'], boss: 'manager' }, // boom and slump take turns
+};
+export const PLACE_IDS = Object.keys(PLACES);

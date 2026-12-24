@@ -59,6 +59,7 @@ export function makeAudio() {
     merge() { bell(52, 0.25); bell(76, 0.15, 0.04); noise(0.3, 0.2, 3000, 500); },
     warn() { tone(660, 0.12, 0.09, { type: 'triangle' }); tone(660, 0.12, 0.09, { type: 'triangle', at: 0.18 }); },
     boss() { [45, 52, 57, 60, 64, 69, 72, 76, 81].forEach((n, i) => bell(n, 0.16, i * 0.07)); noise(0.6, 0.4, 600, 60); },
+    win() { [60, 64, 67, 72, 67, 72, 76, 79, 76, 79, 84].forEach((n, i) => { bell(n, 0.14, i * 0.16); if (i % 4 === 0) tone(hz(n - 24), 0.6, 0.16, { type: 'triangle', at: i * 0.16 }); }); for (const n of [60, 67, 76, 84]) bell(n, 0.12, 1.95); },
     floor() { [60, 64, 67, 72].forEach((n, i) => bell(n, 0.12, i * 0.09)); },
     over() { [64, 60, 57, 52].forEach((n, i) => tone(hz(n), 0.5, 0.14, { type: 'triangle', at: i * 0.16, echo: 0.4 })); },
     ui() { tone(700, 0.05, 0.06, { type: 'triangle' }); },

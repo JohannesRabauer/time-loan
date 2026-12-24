@@ -1,5 +1,5 @@
 // The rules of Time Loan. No DOM, no clock, no Math.random: same seed and same input give the same run.
-import { DEF, ACCOUNTS, TERMS, FLOORS, LAST_FLOOR, MUTATORS, BASE_TERMS } from './content.js';
+import { DEF, ACCOUNTS, TERMS, FLOORS, LAST_FLOOR, MUTATORS, BASE_TERMS, PLACES } from './content.js';
 
 export const TICK = 1 / 120;
 export const ARENAS = { portrait: { w: 400, h: 640 }, landscape: { w: 720, h: 356 } };
@@ -7,6 +7,8 @@ export const ARENAS = { portrait: { w: 400, h: 640 }, landscape: { w: 720, h: 35
 export const SMALL = 15, FEE = 0.9;
 export const RATINGS = ['D', 'C', 'B', 'A', 'AA', 'AAA'];
 export const MULT = [1, 1.5, 2, 3, 4, 5];
+/** Lesson: held at least this long, the first throw counts. */
+export const LESSON_OK = 0.9;
 export const PLAYER_R = 7, SPEED = 235, FAST = 2.1, BALL_SPEED = 520;
 const TAU = Math.PI * 2;
 
@@ -30,7 +32,7 @@ export function dueOf(g, p) {
 }
 /** Years of debt after holding for t seconds. Compound interest: slow at first, then frightening. */
 export function yearsAt(g, p, t) {
-  const k = p.acc.k * (1 + 0.17 * stack(g, 'compound'));
+  const k = p.acc.k * (1 + 0.17 * stack(g, 'compound')) * (p.boom || 1);
   const y = p.acc.base + 8 * (Math.exp(k * t) - 1);
   return y < 250 ? y : 250 + 60 * Math.log(1 + (y - 250) / 60); // even this bank has a ceiling
 }
@@ -60,10 +62,10 @@ function makePlayer(g, i, acc) {
   };
 }
 
-export function createGame({ mode = 'solo', seed = 1, arena = 'portrait', account = 'giro', terms = {}, pool = BASE_TERMS, floor = 1 } = {}) {
+export function createGame({ mode = 'solo', seed = 1, arena = 'portrait', account = 'giro', terms = {}, pool = BASE_TERMS, floor = 1, place = 'haupt', remix = false, lesson = false, demo = false } = {}) {
   const { w, h } = ARENAS[arena];
   const g = {
-    mode, seed, arena, w, h, account, pool: [...pool], terms: { ...terms }, rand: rng(seed ^ 0x51ed), tick: 0, t: 0,
+    mode, seed, arena, w, h, account, place, remix: remix || place !== 'haupt', lesson, demo, market: 0, marketT: 0, pool: [...pool], terms: { ...terms }, rand: rng(seed ^ 0x51ed), tick: 0, t: 0,
     phase: 'play', players: [], ents: [], bullets: [], balls: [], zones: [], arrivals: [], pending: [], events: [],
     id: 1, score: 0, rating: 0, credit: 0, idle: 0, floor, waves: [], wave: 0, waveT: 0, clearT: 0, seen: {}, mutator: null, offers: [],
     round: 1, roundT: 0, winner: null, cause: null, won: false, hurtOnFloor: false,
@@ -86,6 +88,11 @@ function welcome(g) {
     const a = Math.PI * (0.14 + 0.09 * i), r = 62;
     shoot(g, cx + Math.cos(a) * r, cy + 8 + Math.sin(a) * r, Math.PI / 2 + (i - 4) * 0.05, 62);
   }
+  if (g.lesson) {
+    // First run ever: the world waits until you have borrowed and thrown once with your own hands.
+    p.gift = 10; p.fy = -1; p.fx = 0; p.rate = 0.02;
+    return;
+  }
   p.hold = true; p.gift = 3; p.t = 0.9; p.fy = -1; p.fx = 0; p.years = yearsAt(g, p, 0.9);
 }
 
@@ -95,7 +102,7 @@ function add(g, type, x, y, extra) {
     id: g.id++, type, x, y, vx: 0, vy: 0, r: d.r, age: 0, born: g.t, tx: x, ty: y, move: 0, a: 0, n: 0, wind: 0,
     fire: d.fire ? d.fire * (0.55 + 0.3 * g.rand()) : 0, hits: 0, foe: !d.prop, ...extra,
   };
-  if (d.boss) { e.hp = e.max = Math.round(d.hp * (1 + 0.35 * Math.floor((g.floor - 1) / 6))); e.mode = 'enter'; e.mt = 1.6; }
+  if (d.boss) { e.hp = e.max = Math.round((type === 'manager' && g.floor === 3 ? 320 : d.hp) * (1 + 0.35 * Math.floor((g.floor - 1) / 6))); e.mode = 'enter'; e.mt = 1.6; }
   if (type === 'egg') e.hatch = 15;
   if (type === 'tree') { e.hits = 8 + 6 * stack(g, 'garden'); }
   if (type === 'wall') e.hits = 14;
@@ -104,8 +111,18 @@ function add(g, type, x, y, extra) {
 }
 function shoot(g, x, y, a, v, kind = 'coin') {
   const s = v * (g.mutator === 'rush' ? 1.25 : 1);
-  g.bullets.push({ id: g.id++, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: kind === 'bolt' ? 6 : 5.5, kind });
+  const b = { id: g.id++, x, y, vx: 0, vy: 0, r: kind === 'bolt' ? 6 : 5.5, kind };
+  if (g.place === 'dreh' && kind === 'coin') {
+    // Coins swing round to you: they start a little to one side.
+    const p = g.players[0], time = p ? Math.hypot(p.x - x, p.y - y) / s : 1;
+    b.spin = g.floor % 2 ? 1 : -1; b.turn = SWING; a -= (b.spin * Math.min(SWING, time * SPIN)) / 2;
+  }
+  if (g.place === 'tresor' && kind === 'coin') b.hop = 1;
+  b.vx = Math.cos(a) * s; b.vy = Math.sin(a) * s;
+  g.bullets.push(b);
 }
+/** Revolving door: how fast and how far coins curve. Exchange: seconds of each phase. */
+const SPIN = 0.75, SWING = 1.5, PHASE = 7;
 const ev = (g, type, o) => { g.events.push({ type, ...o }); };
 
 // ---------- floors ----------
@@ -113,7 +130,16 @@ export function planFloor(g) {
   const r = rng(g.seed * 31 + g.floor * 7919);
   g.wave = 0; g.waveT = -0.6; g.clearT = 0; g.hurtOnFloor = false; g.healed = false; g.plan = r;
   g.mutator = null;
-  if (g.floor <= LAST_FLOOR) g.waves = FLOORS[g.floor - 1].map((w) => [...w]);
+  if (g.floor <= LAST_FLOOR) {
+    g.waves = FLOORS[g.floor - 1].map((w) => [...w]);
+    const own = PLACES[g.place];
+    if (g.remix) {
+      // Same strength, new company: some of the usual staff swap places.
+      const kinds = ['clerk', 'clerk', ...own.fav, ...(g.floor > 1 ? ['safe', 'glass', 'moths'] : []), ...(g.floor > 2 ? ['egg'] : []), ...(g.floor > 3 ? ['notary'] : []), ...(g.floor > 4 ? ['restorer'] : [])];
+      for (const w of g.waves) for (let i = 0; i < w.length; i++) if (w[i] !== 'seed' && !(DEF[w[i]] || {}).boss && r() < 0.5) { const t = kinds[Math.floor(r() * kinds.length)]; if (!(['notary', 'egg', 'restorer'].includes(t) && w.includes(t))) w[i] = t; }
+      if (g.floor === 3 && own.boss) g.waves[g.waves.length - 1] = [own.boss, 'clerk'];
+    }
+  }
   else {
     const o = g.floor - LAST_FLOOR;
     g.mutator = MUTATORS[(o - 1 + Math.floor(rng(g.seed)() * 4)) % 4];
@@ -343,7 +369,7 @@ function release(g, p, cancel) {
 }
 
 function hurt(g, p, cause) {
-  if (p.inv > 0 || p.dead || p.gift) return;
+  if (p.inv > 0 || p.dead || p.gift || g.demo) return;
   if (p.hold && stack(g, 'cover') && p.insure <= 0) {
     p.insure = 14; p.hold = false; p.wait = true; p.inv = 1.2;
     clearAround(g, p, 90);
@@ -364,6 +390,19 @@ function clearAround(g, p, r) {
   g.bullets = g.bullets.filter((b) => { if (b.kind === 'ours' || dist(b, p) > r) return true; ev(g, 'dust', { x: b.x, y: b.y }); return false; });
 }
 
+/** The very first loan: hold to borrow, let go to throw. Too early does no harm, waiting long shows how it is done. */
+function lessonStep(g, p, inp, dt) {
+  if (!inp.hold && !p.hold) p.gift = Math.max(0.01, p.gift - dt);
+  const show = p.gift <= 0.01, hold = inp.hold || (show && p.t < 1.35);
+  if (hold) {
+    if (!p.hold) { p.hold = true; ev(g, 'borrow', { p: p.i }); }
+    p.t = Math.min(1.4, p.t + dt * 0.8);
+  } else if (p.hold) {
+    if (p.t > LESSON_OK) { release(g, p); g.lesson = false; g.waveT = 0.4; ev(g, 'learned', { show }); } else { p.hold = false; ev(g, 'early', {}); }
+  } else p.t = Math.max(0, p.t - dt * 2);
+  p.years = yearsAt(g, p, p.t);
+}
+
 function movePlayer(g, p, inp, dt) {
   if (p.dead) return;
   const l = Math.hypot(inp.x || 0, inp.y || 0), k = l > 1 ? 1 / l : 1;
@@ -380,7 +419,8 @@ function movePlayer(g, p, inp, dt) {
 
   const press = !!inp.hold && !p.was, let_go = !inp.hold && p.was;
   if (!inp.hold) p.wait = false;
-  if (p.gift) {
+  if (p.gift && g.lesson) lessonStep(g, p, inp, dt);
+  else if (p.gift) {
     p.gift -= dt; p.t = Math.min(1.75, p.t + dt * 0.5); p.years = yearsAt(g, p, p.t);
     if (p.t > 1.15 && (press || let_go) || p.gift <= 0) { release(g, p); p.wait = !!inp.hold; }
   } else if (p.pay > 0) {
@@ -399,11 +439,11 @@ function movePlayer(g, p, inp, dt) {
       if (p.t >= dueOf(g, p)) { ev(g, 'overdue', { p: p.i, x: p.x, y: p.y }); p.lock = null; startPay(g, p, p.years, 'overdue'); }
     }
   } else if (inp.hold && !p.wait && !p.fee && !g.balls.some((b) => b.by === p.i && g.mode === 'duel')) {
-    p.hold = true; p.t = 0; p.caught = 0; p.years = yearsAt(g, p, 0);
+    p.hold = true; p.t = 0; p.caught = 0; p.boom = g.market > 0 ? 1.35 : g.market < 0 ? 0.85 : 1; p.years = yearsAt(g, p, 0);
     ev(g, 'borrow', { p: p.i });
   }
   p.was = !!inp.hold;
-  const want = p.gift ? 0.12 : p.hold ? p.acc.slow : p.pay > 0 ? FAST : 1;
+  const want = p.gift ? (g.lesson ? 0.02 : 0.12) : p.hold ? p.acc.slow : p.pay > 0 ? FAST : 1;
   p.rate += (want - p.rate) * (1 - Math.exp(-dt * 18));
 }
 function runOver(g, p) {
@@ -499,7 +539,7 @@ function blast(g, x, y, years, by, o = {}) {
     }
   }
   const n = Math.max(1, Math.round(things)), mult = MULT[g.rating];
-  const pts = Math.round((years * n + dust * 3) * mult * g.players[0].acc.bonus * (g.mutator === 'rush' ? 1.5 : 1));
+  const pts = Math.round((years * n + dust * 3) * mult * g.players[0].acc.bonus * (g.mutator === 'rush' ? 1.5 : 1) * (g.market > 0 ? 1.5 : 1));
   if (g.mode === 'solo') {
     g.score += pts; g.idle = 0;
     const st = g.stats, gift = o.ball && o.ball.gift;
@@ -758,7 +798,14 @@ function stepBullets(g, dt) {
   for (const b of g.bullets) {
     let r = rateAt(g, b.x, b.y);
     if (b.kind !== 'ours') for (const z of g.zones) if ((b.x - z.x) ** 2 + (b.y - z.y) ** 2 < z.r * z.r) { r *= 0.35; break; }
+    if (g.market && b.kind === 'coin') r *= g.market > 0 ? 1.2 : 0.75;
+    if (b.turn > 0) { const d = Math.min(b.turn, SPIN * r * dt), c = Math.cos(d), q = Math.sin(d) * b.spin, vx = b.vx; b.turn -= d; b.vx = vx * c - b.vy * q; b.vy = b.vy * c + vx * q; }
     b.x += b.vx * r * dt; b.y += b.vy * r * dt;
+    if (b.hop && b.kind === 'coin' && (b.x < 9 || b.x > g.w - 9 || b.y < 9 || b.y > g.h - 9)) {
+      // Vault: steel walls send every coin back once, a little slower.
+      if ((b.x < 9 && b.vx < 0) || (b.x > g.w - 9 && b.vx > 0)) { b.vx = -b.vx * 0.8; b.vy *= 0.8; b.hop = 0; } else if ((b.y < 9 && b.vy < 0) || (b.y > g.h - 9 && b.vy > 0)) { b.vy = -b.vy * 0.8; b.vx *= 0.8; b.hop = 0; }
+      if (!b.hop) ev(g, 'clang', { x: b.x, y: b.y });
+    }
     if (b.x < -12 || b.x > g.w + 12 || b.y < -12 || b.y > g.h + 12) { b.gone = true; continue; }
     if (b.kind === 'ours') {
       if ((b.life -= dt) <= 0) b.gone = true;
@@ -823,6 +870,10 @@ export function step(g, inputs = []) {
   if (g.phase === 'play') stepBullets(g, dt);
   g.zones = g.zones.filter((z) => (z.t -= dt) > 0);
   if (g.phase !== 'play') return g;
+  if (g.place === 'boerse' && !g.players[0].gift) {
+    g.marketT -= dt * Math.min(1, g.players[0].rate);
+    if (g.marketT <= 0) { g.market = g.market > 0 ? -1 : 1; g.marketT = PHASE; ev(g, 'market', { up: g.market > 0 }); }
+  }
   if (g.mode === 'solo') {
     g.idle += dt;
     if (g.idle > 6 && (g.rating || g.credit)) {

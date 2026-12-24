@@ -14,7 +14,18 @@ export const SKILL = {
   strong: { delay: 0.09, look: 0.85, noise: 0.01, hold: 'late' },
 };
 
+/** Knows nothing, moves like a beginner and does only what the pulsing picture shows, half a second late. */
+function newcomer(seed) {
+  const walk = makeBot('beginner', seed); let want = false, since = 0, hold = false, was = null;
+  return (g, press) => {
+    const now = Date.now() / 1000; if (press !== was) { was = press; since = now; }
+    if (press === 'down') want = true; else if (press === 'up') want = false;
+    if (now - since > 0.5) hold = want; if (!press && !g.players[0].hold) hold = false;
+    const b = walk(g); return g.lesson ? { x: 0, y: 0, hold } : { x: b.x * 0.6, y: b.y * 0.6, hold };
+  };
+}
 export function makeBot(name, seed = 1, i = 0) {
+  if (name === 'newcomer') return newcomer(seed);
   const s = SKILL[name], r = rng(seed * 97 + i);
   let next = 0, out = { x: 0, y: 0, hold: false }, holdUntil = 0, rest = 1.5;
   return (g) => {

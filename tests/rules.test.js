@@ -128,3 +128,18 @@ test('all terms work together without breaking the run', () => {
   for (let i = 0; i < 40 / TICK && g.phase === 'play'; i++) { g.players[0].inv = 1; step(g, [{ x: Math.sin(i / 60), y: Math.cos(i / 45), hold: i % 260 > 90 }]); }
   assert.ok(Number.isFinite(g.score) && g.score > 0); assert.ok(g.ents.every((e) => Number.isFinite(e.x)));
 });
+
+test('first lesson: the world waits, too short a hold does no harm, a longer one hits', () => {
+  const g = createGame({ seed: 5, lesson: true }), hold = (h, n) => { for (let i = 0; i < n; i++) step(g, [{ x: 0, y: 0, hold: h }]); };
+  hold(false, 240); assert.ok(g.lesson && g.ents.filter((e) => e.gift).length === 3 && g.players[0].lives === 3);
+  hold(true, 40); hold(false, 60); assert.ok(g.lesson, 'let go too early: try again'); assert.equal(g.balls.length, 0); assert.equal(g.stats.misses, 0);
+  hold(true, 400); assert.ok(g.players[0].hold, 'holding on is never overdue here'); hold(false, 90);
+  assert.ok(!g.lesson); assert.equal(g.ents.filter((e) => e.gift).length, 0); assert.equal(g.stats.hits, 1);
+});
+test('first lesson: whoever does nothing is shown how it goes', () => { const g = createGame({ seed: 5, lesson: true }); for (let i = 0; i < 14 / TICK; i++) step(g); assert.ok(!g.lesson && g.stats.hits === 1); });
+test('branches: curves, rebounds, boom and slump', () => {
+  const run = (place, see) => { const g = createGame({ seed: 9, place, demo: true, floor: 2 }); for (let i = 0; i < 30 / TICK && g.phase === 'play'; i++) { step(g); see(g); } return g; };
+  let turned = false; const seen = new Map(); run('dreh', (g) => { for (const b of g.bullets) { const a = Math.atan2(b.vy, b.vx); if (seen.has(b.id) && Math.abs(a - seen.get(b.id)) > 1e-4) turned = true; seen.set(b.id, a); } }); assert.ok(turned);
+  let clang = 0; run('tresor', (g) => { clang += g.events.filter((e) => e.type === 'clang').length; }); assert.ok(clang > 3);
+  const m = []; run('boerse', (g) => { for (const e of g.events) if (e.type === 'market') m.push(e.up); }); assert.ok(m.length >= 3 && m[0] !== m[1]);
+});
