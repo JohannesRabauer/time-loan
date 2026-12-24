@@ -1,6 +1,6 @@
 # Playtest, 24 December 2026
 
-How it was played: full runs at normal speed in headless Chrome, steered by bots of different skill through touch (two fingers and one thumb), mouse and keys, in German and English at 360x640, 390x844, 844x390 and 1440x900; whole duels; the daily loan; the director fight, the victory screen and overtime from a prepared run. The opening of one run was played move by move on decisions of my own, replaying a fixed seed. No human has played it yet.
+How it was played: full runs at normal speed in headless Chrome, steered by bots of different skill through touch (two fingers and one thumb), mouse and keys, in German and English at 360x640, 390x844, 844x390 and 1440x900; whole duels; the daily loan; the director fight, the victory screen and overtime from a prepared run (the longest unprepared run in the browser ended on floor 5). The opening of one run was played move by move on decisions of my own, replaying a fixed seed. No human has played it yet.
 
 ## Found and changed
 
@@ -28,7 +28,7 @@ How it was played: full runs at normal speed in headless Chrome, steered by bots
 | Never borrowing | 90 s, floor 1, 251 points |
 | Only tiny loans | about 4 min, floor 3, 4,000 points |
 | Middling bot | about 4 min, 120,000 points, beats the director in 5 of 8 runs |
-| Strong bot | about 10 min, over a million points, always ends in overtime |
+| Strong bot | usually over 10 min, over a million points, always ends in overtime |
 | Beating the director takes | about 3 min |
 | Frames | 73 to 75 per second on the test computer |
 

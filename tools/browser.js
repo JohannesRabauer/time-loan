@@ -55,6 +55,13 @@ if (mode !== 'none') {
     return js(`${JSON.stringify(evs)}.forEach(([n,i,x,y])=>document.getElementById('stage').dispatchEvent(new PointerEvent(n,{bubbles:true,cancelable:true,pointerId:i,pointerType:'touch',clientX:x,clientY:y})))`);
   };
   if (o.debug) await js(`window.__log=[];for(const n of ['pointerdown','pointerup','pointercancel'])addEventListener(n,e=>__log.push([n,e.pointerId,Math.round(e.clientX),Math.round(e.clientY)]),true)`);
+  if (o.blind) { // The published page has no handle for the bot, so press keys without looking.
+    for (let i = 0, t0 = Date.now(); (Date.now() - t0) / 1000 < max; i++) {
+      const K = ['KeyA', 'KeyW', 'KeyD', 'KeyS'][i % 4]; await key(K, true); await key('Space', i % 3 !== 2); if (mode === 'duel') { await key('ArrowLeft', i % 2 === 0); await key('Enter', i % 3 !== 1); } await sleep(550); await key(K, false);
+      if (i % 12 === 9) await shot(i);
+    }
+    console.log(await js('document.body.dataset.screen'), 'errors', errors.length, errors.join()); await shot('end'); await cmd('Browser.close'); process.exit(0);
+  }
   await js(`window.__f=[];(function f(t){__f.push(t);requestAnimationFrame(f)})(0)`);
   const get = () => js(`(()=>{const g=loan.game;return{screen:loan.screen,v:{x:loan.view.x,y:loan.view.y,scale:loan.view.scale,portrait:loan.view.portrait},g:g&&{t:g.t,w:g.w,h:g.h,mode:g.mode,mutator:g.mutator,terms:g.terms,floor:g.floor,phase:g.phase,score:g.score,players:g.players,ents:g.ents,bullets:g.bullets,balls:g.balls,cause:g.cause,stats:g.stats}}})()`);
   let s, wasHold = [false, false], button = [null, null];
