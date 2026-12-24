@@ -4,7 +4,7 @@ export const STRINGS = {
   en: {
     title: 'Time Loan', tagline: 'Borrow time and throw your debt.', pageTitle: 'Time Loan: borrow time, throw your debt',
     account: 'Account', place: 'Branch', bestNone: 'No best yet', stage: 'Playing field', prev: 'Previous', next: 'Next', language: 'Language', locked: 'After {n} goals', openTitle: 'What goals unlock',
-    restart: 'Start again', copyFail: 'Copying is blocked here',
+    restart: 'Start over', copyFail: 'Copying is blocked here',
     how1: 'Hold: you borrow time. The world slows down and your debt grows.', how2: 'Let go: the debt flies off. Whatever it hits ages at once.', how3: 'Miss or hold too long and you pay it yourself: the world races.',
     controlsTitle: 'Controls',
     ctlTouch: 'Touch: drag anywhere to walk. To borrow, hold the clock or put down a second finger. With one thumb: tap, press again at once and keep dragging.',
