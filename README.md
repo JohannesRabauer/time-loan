@@ -69,3 +69,7 @@ Weich in einer seltsamen Zeitbank den Münzen aus. Hältst du, wird die Welt lan
 **Steuerung:** Ziehen, Maus oder WASD zum Laufen. Uhr-Knopf, zweiter Finger, Maustaste oder Leertaste halten zum Leihen, loslassen zum Werfen. Mit einem Daumen: kurz tippen, sofort wieder drücken und weiterziehen. Zu zweit: WASD und Leertaste gegen Pfeile und Enter, am Touchscreen jeder auf seiner Hälfte.
 
 **Starten:** `npm start`, dann http://localhost:4179/time-loan/ öffnen. **Testen:** `npm test`.
+
+## Licence / Lizenz
+
+[MIT](LICENSE) © 2026 Johannes Rabauer

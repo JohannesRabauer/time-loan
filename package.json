@@ -1,6 +1,7 @@
 {
   "name": "time-loan",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "A dodging game in which slow motion is borrowed and the debt is your weapon.",
