@@ -77,6 +77,6 @@ Record what you found and changed in a short `PLAYTEST.md`.
 - The pipeline has run green and the published page loads and plays
 - Committed in sensible steps and pushed to `main` of this repository
 
-Not included unless the user asks: making the repository public (it stays private), a licence, accounts, online play, ads.
+Not included unless the user asks: a licence, accounts, online play, ads.
 
 Local test server: use port 4179, since sister games are built at the same time on this computer. Memory is tight: run one bot simulation at a time, and close browser tabs and servers you no longer need.
