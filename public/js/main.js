@@ -215,7 +215,7 @@ function menu() {
   const n = data.goals.length, a = myAccount(), b = myPlace(), accs = ACCOUNT_IDS.filter((x) => accountOpen(x, n)), places = PLACE_IDS.filter((x) => placeOpen(x, n)), best = data.best[recordKey(a, b)];
   const lang = (l) => h('button', { type: 'button', 'data-act': l, 'aria-pressed': String(getLang() === l), lang: l, on: () => { data.lang = l; setLang(l); series.setLang(l); keep(); menu(); $(`[data-act=${l}]`).focus({ preventScroll: true }); } }, l.toUpperCase());
   show('menu', card('menu',
-    h('div', { class: 'side' }, h('div', { class: 'head' }, logo(), h('h1', { class: 'gs-title' }, t('title'))), h('p', { class: 'gs-tag' }, t('tagline')),
+    h('div', { class: 'side' }, h('div', { class: 'head' }, logo(), h('h1', { class: 'gs-title' }, t('title'))), h('p', { class: 'gs-tag' }, t('tagline')), h('gs-legal', { game: 'time-loan' }),
       accs.length > 1 && chooser('account', accs, a, pic(44, (c) => { c.translate(22, 29); c.scale(1.25, 1.25); hero(c, 0, { vx: 0, vy: 0, fx: 0, fy: 0.4 }, 0, { hat: a }); }), h('span', {}, h('b', {}, t('a_' + a)), h('small', {}, t('ad_' + a))), (x) => { data.account = x; }),
       places.length > 1 && chooser('place', places, b, pic(44, (c) => { c.translate(2, 2); placeIcon(c, b); }), h('span', {}, h('b', {}, t('p_' + b), data.wins[b] ? h('span', { class: 'star' }, ` ★ ${t('beaten')}`) : null), h('small', {}, t('pd_' + b))), (x) => { data.place = x; }),
       best ? h('p', { class: 'gs-note' }, `${t('best')}: ${num(best)}`) : null),
